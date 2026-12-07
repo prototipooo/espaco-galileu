@@ -33,3 +33,24 @@ $('#load-map').onclick=()=>{const box=$('#map-view'),frame=document.createElemen
 let framePending=false;function onScroll(){if(framePending)return;framePending=true;requestAnimationFrame(()=>{framePending=false;const hero=$('.hero'),belowHero=hero.getBoundingClientRect().bottom<100;$('.mobile-book').classList.toggle('show',belowHero);if(!paused&&innerWidth>700){$('.hero-photo').style.setProperty('--parallax',Math.min(scrollY*.045,28)+'px')}})}
 window.addEventListener('scroll',onScroll,{passive:true});onScroll();
 window.addEventListener('pageshow',()=>window.scrollTo({top:0,left:0,behavior:'instant'}));
+
+// Real finishes: a photograph selector with optional automatic rotation.
+const finishes=[
+{image:'blindagem.webp',label:'Francesinha com detalhes dourados',alt:'Blindagem de unha natural com pontas brancas e detalhes dourados'},
+{image:'nude.webp',label:'Nude com acabamento quadrado',alt:'Unhas nude com acabamento quadrado, feitas no Espaço Galileu'},
+{image:'cor.webp',label:'Esmaltação rosa e brilho',alt:'Esmaltação rosa publicada pelo Espaço Galileu'},
+{image:'postica.webp',label:'Postiça realista em azul',alt:'Postiça realista com esmaltação azul e detalhes dourados'}
+];
+const finishButtons=$$('[data-finish]'),heroPicture=$('.hero-photo'),heroImage=$('.hero-photo>img'),photoToggle=$('.hero-motion');
+let currentFinish=0,photoPaused=false,photoTimer,photoVersion=0,heroInView=true;
+function photoState(){const stop=paused||photoPaused||!heroInView||document.hidden;heroPicture.classList.toggle('hold',stop);photoToggle.textContent=photoPaused?'Ativar fotos':'Pausar fotos';photoToggle.setAttribute('aria-label',photoPaused?'Ativar troca de fotos':'Pausar troca de fotos');photoToggle.setAttribute('aria-pressed',String(photoPaused));clearTimeout(photoTimer);if(!stop)photoTimer=setTimeout(()=>showFinish((currentFinish+1)%finishes.length),6500)}
+async function showFinish(index){const version=++photoVersion,s=finishes[index],preload=new Image();preload.src='assets/'+s.image;try{await preload.decode()}catch{return}if(version!==photoVersion)return;heroPicture.classList.add('switching');setTimeout(()=>{if(version!==photoVersion)return;currentFinish=index;heroImage.src=preload.src;heroImage.alt=s.alt;$('.hero-photo figcaption span').textContent=s.label;finishButtons.forEach((b,i)=>{b.classList.toggle('active',i===index);b.setAttribute('aria-pressed',String(i===index))});heroPicture.classList.remove('switching');const progress=$('.photo-progress span');progress.style.animation='none';void progress.offsetWidth;progress.style.animation='';photoState()},paused?0:240)}
+finishButtons.forEach((b,i)=>b.onclick=()=>{photoPaused=true;showFinish(i);photoState()});
+photoToggle.onclick=()=>{photoPaused=!photoPaused;photoState()};
+$('#motion-toggle').addEventListener('click',photoState);
+motion.addEventListener('change',e=>{paused=e.matches;setMotion();photoState()});
+document.addEventListener('visibilitychange',photoState);
+if('IntersectionObserver' in window)new IntersectionObserver(es=>{heroInView=es[0].isIntersecting;photoState()},{threshold:.15}).observe($('.hero'));
+photoState();
+window.addEventListener('scroll',()=>{const length=document.documentElement.scrollHeight-innerHeight;$('.header').style.setProperty('--read-progress',(length?scrollY/length*100:0)+'%')},{passive:true});
+gallery.addEventListener('scroll',()=>{const items=$$('.gallery figure'),width=items[0].getBoundingClientRect().width,position=Math.min(items.length,Math.round(gallery.scrollLeft/(width+24))+1);$('.gallery-status').textContent=position+' / '+items.length+' · trabalhos do espaço'},{passive:true});
